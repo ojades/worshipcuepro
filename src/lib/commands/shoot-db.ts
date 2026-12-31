@@ -5,7 +5,10 @@ export interface ShootMeta {
   id: string;
   title: string;
   slideCount: number;
-  thumbnail_path?: string | null;
+  // First slide media in the shoot
+  media_id?: string | null;
+  media_type?: string | null;
+  filepath?: string | null;
 }
 
 export interface ShootSlideRow {

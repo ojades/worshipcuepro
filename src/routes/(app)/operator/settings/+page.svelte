@@ -4,6 +4,7 @@
     import WorkspaceSettings from "$lib/components/layout/settings/WorkspaceSettings.svelte";
     import BibleSettings from "$lib/components/layout/settings/BibleSettings.svelte";
     import RemoteDisplay from "$lib/components/layout/settings/RemoteDisplay.svelte";
+    import ShortcutSettings from "$lib/components/layout/settings/ShortcutSettings.svelte";
     import {
         FolderSync,
         BookOpen,
@@ -13,6 +14,7 @@
         Network,
         Info,
         Cast,
+        Keyboard,
     } from "@lucide/svelte";
     import Integrations from "$lib/components/layout/settings/Integrations.svelte";
     import FontSettings from "$lib/components/layout/settings/FontSettings.svelte";
@@ -29,6 +31,7 @@
         | "media"
         | "obs"
         | "integrations"
+        | "shortcuts"
         | "about";
 
     let activeCategory = $state<Category>("workspace");
@@ -56,6 +59,7 @@
         { id: "media", label: "Media Settings", icon: Library },
         { id: "obs", label: "OBS Settings", icon: Monitor },
         { id: "integrations", label: "Integrations", icon: Network },
+        { id: "shortcuts", label: "Keyboard Shortcuts", icon: Keyboard },
         { id: "about", label: "About", icon: Info },
     ];
 </script>
@@ -112,6 +116,8 @@
             <Integrations />
         {:else if activeCategory === "media"}
             <MediaSettings />
+        {:else if activeCategory === "shortcuts"}
+            <ShortcutSettings />
         {:else if activeCategory === "about"}
             <div class="max-w-2xl animate-in fade-in duration-300 space-y-4">
                 <h1 class="text-2xl font-bold text-foreground mb-2">About</h1>
@@ -133,7 +139,7 @@
             <!-- Placeholders for other tabs -->
             <div class="max-w-2xl animate-in fade-in duration-300">
                 <h1 class="text-2xl font-bold text-foreground mb-2 capitalize">
-                    {activeCategory.replace("-", " ")}
+                    {String(activeCategory).replace("-", " ")}
                 </h1>
                 <p class="text-sm text-muted-foreground">
                     Settings configuration coming soon...

@@ -260,6 +260,14 @@
                     case "STOP_SERVICE_TIMER":
                         controlsState.stopServiceTimer();
                         break;
+                    case "SET_SERVICE_TIMER_POSITION":
+                        if (
+                            data.value === "center" ||
+                            data.value === "upper-third"
+                        ) {
+                            controlsState.setServiceTimerPosition(data.value);
+                        }
+                        break;
                 }
             } catch (e) {
                 console.error("Failed to parse remote command:", e);

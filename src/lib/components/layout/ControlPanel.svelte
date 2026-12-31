@@ -51,6 +51,8 @@
         localServiceTargetTimestamp: controlsState.serviceTargetTimestamp,
         showServiceTimerOnStage: controlsState.showServiceTimerOnStage,
         showServiceTimerOnProjector: controlsState.showServiceTimerOnProjector,
+        serviceTimerProjectorPosition:
+            controlsState.serviceTimerProjectorPosition,
 
         localSpeakerTargetTimestamp: controlsState.speakerTargetTimestamp,
         speakerPausedRemainingMs: controlsState.speakerPausedRemainingMs,

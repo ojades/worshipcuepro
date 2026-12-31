@@ -312,6 +312,24 @@
                 </button>
             {/if}
         </div>
+
+        <!-- Projector position (Centre / Upper third) -->
+        <div
+            class="w-full flex gap-1 p-1 bg-zinc-950 border border-zinc-800 rounded-xl"
+        >
+            {#each [{ value: "center", label: "Centre" }, { value: "upper-third", label: "Upper ⅓" }] as opt}
+                <button
+                    onclick={() =>
+                        sendCommand("SET_SERVICE_TIMER_POSITION", opt.value)}
+                    class="flex-1 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors {(controlsData?.serviceTimerProjectorPosition ??
+                        'center') === opt.value
+                        ? 'bg-neon-violet/20 text-neon-violet'
+                        : 'text-zinc-400 active:bg-zinc-800'}"
+                >
+                    {opt.label}
+                </button>
+            {/each}
+        </div>
     </div>
 </div>
 

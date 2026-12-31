@@ -1,6 +1,10 @@
 // src/lib/state/controls.svelte.ts
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { presentation } from "$lib/state/presentation.svelte";
+import { shootState } from "$lib/state/shoot.svelte";
+
+export type ServiceTimerPosition = "center" | "upper-third";
 
 export class ControlsState {
   // -------------------------
@@ -19,6 +23,12 @@ export class ControlsState {
   serviceTargetTimestamp = $state<number | null>(null);
   showServiceTimerOnStage = $state(false);
   showServiceTimerOnProjector = $state(true);
+  serviceTimerProjectorPosition = $state<ServiceTimerPosition>("center");
+  // Shoot to auto-fire when the service countdown reaches zero (null = none)
+  serviceZeroShootId = $state<string | null>(null);
+  private serviceZeroWatcher: ReturnType<typeof setInterval> | null = null;
+  // Pre-loaded so the shoot fires instantly at zero (no DB round-trip at midnight)
+  private serviceZeroCue: any = null;
   isServiceTimerActive = $derived(this.serviceTargetTimestamp !== null);
 
   // -------------------------
@@ -68,11 +78,62 @@ export class ControlsState {
   // --- Service Timer ---
   startServiceTimer(targetDate: Date) {
     this.serviceTargetTimestamp = targetDate.getTime();
+    this.startServiceZeroWatcher();
+    // Refresh the pre-loaded shoot in case it was edited since it was picked
+    if (this.serviceZeroShootId) this.setServiceZeroShoot(this.serviceZeroShootId);
     this.broadcastControls();
   }
   stopServiceTimer() {
+    this.clearServiceZeroWatcher();
     this.serviceTargetTimestamp = null;
     this.broadcastControls();
+  }
+  async setServiceZeroShoot(shootId: string | null) {
+    this.serviceZeroShootId = shootId;
+    this.serviceZeroCue = null;
+    if (!shootId) return;
+    try {
+      const cue = await shootState.getShoot(shootId);
+      // Ignore if the selection changed while loading
+      if (this.serviceZeroShootId === shootId) this.serviceZeroCue = cue;
+    } catch (err) {
+      console.error("[Controls] Failed to pre-load zero shoot:", err);
+    }
+  }
+
+  // Operator-side watcher: at zero, remove the timer everywhere and fire the queued shoot
+  private startServiceZeroWatcher() {
+    this.clearServiceZeroWatcher();
+    this.serviceZeroWatcher = setInterval(() => {
+      if (
+        this.serviceTargetTimestamp === null ||
+        Date.now() < this.serviceTargetTimestamp
+      ) {
+        return;
+      }
+      const shootId = this.serviceZeroShootId;
+      this.stopServiceTimer();
+      if (shootId) this.fireZeroShoot(shootId);
+    }, 100);
+  }
+  private clearServiceZeroWatcher() {
+    if (this.serviceZeroWatcher !== null) {
+      clearInterval(this.serviceZeroWatcher);
+      this.serviceZeroWatcher = null;
+    }
+  }
+  private async fireZeroShoot(shootId: string) {
+    try {
+      const cue =
+        this.serviceZeroCue?.id === shootId
+          ? this.serviceZeroCue
+          : await shootState.getShoot(shootId);
+      // Re-fetch next time so later edits to the shoot are picked up
+      this.serviceZeroCue = null;
+      if (cue) presentation.fire(cue);
+    } catch (err) {
+      console.error("[Controls] Failed to fire zero shoot:", err);
+    }
   }
   toggleServiceTimerStage() {
     this.showServiceTimerOnStage = !this.showServiceTimerOnStage;
@@ -80,6 +141,10 @@ export class ControlsState {
   }
   toggleServiceTimerProjector() {
     this.showServiceTimerOnProjector = !this.showServiceTimerOnProjector;
+    this.broadcastControls();
+  }
+  setServiceTimerPosition(position: ServiceTimerPosition) {
+    this.serviceTimerProjectorPosition = position;
     this.broadcastControls();
   }
 
@@ -147,6 +212,7 @@ export class ControlsState {
         : null,
       showServiceTimerOnStage: this.showServiceTimerOnStage,
       showServiceTimerOnProjector: this.showServiceTimerOnProjector,
+      serviceTimerProjectorPosition: this.serviceTimerProjectorPosition,
 
       speakerRemainingMs: this.speakerTargetTimestamp
         ? this.speakerTargetTimestamp - now

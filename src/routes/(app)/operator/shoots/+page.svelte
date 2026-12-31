@@ -16,7 +16,7 @@
     import { open } from "@tauri-apps/plugin-dialog";
     import { mkdir, remove } from "@tauri-apps/plugin-fs";
     import { join, basename, extname } from "@tauri-apps/api/path";
-    import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+    import { invoke } from "@tauri-apps/api/core";
     import { systemState } from "$lib/state/system.svelte";
     import { settingsState } from "$lib/state/settings.svelte";
     import { media } from "$lib/state/media.svelte";
@@ -228,7 +228,8 @@
             <div
                 class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 overflow-y-auto custom-scrollbar pb-10"
             >
-                {#each shootState.allShoots as shoot}
+                {#each shootState.allShoots as shoot (shoot.id)}
+                    {@const preview = media.getPreview(shoot)}
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <div
@@ -238,11 +239,20 @@
                         <div
                             class="flex-1 bg-zinc-900/50 flex items-center justify-center text-zinc-700 group-hover:text-neon-violet/40 transition-colors rounded-t-xl overflow-hidden relative"
                         >
-                            {#if shoot.thumbnail_path}
+                            {#if preview?.type === "video"}
+                                <!-- svelte-ignore a11y_media_has_caption -->
+                                <video
+                                    src={preview.url}
+                                    class="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                                    muted
+                                    playsinline
+                                    preload="metadata"
+                                ></video>
+                            {:else if preview}
                                 <img
-                                    src={convertFileSrc(shoot.thumbnail_path)}
+                                    src={preview.url}
                                     alt={shoot.title}
-                                    class="w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
+                                    class="absolute inset-0 w-full h-full object-cover opacity-80 group-hover:opacity-100 transition-opacity"
                                 />
                             {:else}
                                 <MonitorPlay size={40} strokeWidth={1.5} />

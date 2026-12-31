@@ -13,6 +13,8 @@
         Edit3,
         Type,
         Check,
+        Search,
+        Video,
     } from "@lucide/svelte";
     import { media } from "$lib/state/media.svelte";
     import { presentation } from "$lib/state/presentation.svelte";
@@ -44,6 +46,37 @@
         shootSlides.find((s) => s.id === editingSlideId),
     );
 
+    // Asset Pool filters
+    let poolSearch = $state("");
+    let poolType = $state<"all" | "image" | "video">("all");
+    let poolCategory = $state("All");
+
+    let filteredPool = $derived.by(() => {
+        const query = poolSearch.trim().toLowerCase();
+        return media.allMedia.filter(
+            (m) =>
+                (poolType === "all" || m.type === poolType) &&
+                (poolCategory === "All" || m.category === poolCategory) &&
+                (m.filename || "").toLowerCase().includes(query),
+        );
+    });
+
+    // How many times each media item is already used in this shoot
+    let usageCounts = $derived.by(() => {
+        const counts: Record<string, number> = {};
+        for (const slide of shootSlides) {
+            if (slide.media_id)
+                counts[slide.media_id] = (counts[slide.media_id] || 0) + 1;
+        }
+        return counts;
+    });
+
+    function clearPoolFilters() {
+        poolSearch = "";
+        poolType = "all";
+        poolCategory = "All";
+    }
+
     let contextMenu = $state({
         visible: false,
         x: 0,
@@ -54,13 +87,13 @@
     // --- NEW: Lazy Load Action for Media ---
     function lazyLoadMedia(
         node: HTMLImageElement | HTMLVideoElement,
-        src: string,
+        src: string | null | undefined,
     ) {
         if (!src) return;
 
         const observer = new IntersectionObserver(
             (entries) => {
-                if (entries[0].isIntersecting) {
+                if (src && entries[0].isIntersecting) {
                     node.src = src;
                     observer.disconnect();
                 }
@@ -247,6 +280,9 @@
                 >
                     Asset Pool
                 </h2>
+                <span class="text-xs text-muted-foreground tabular-nums">
+                    {filteredPool.length} of {media.allMedia.length}
+                </span>
             </div>
 
             <div class="p-4 pb-0">
@@ -258,36 +294,138 @@
                 </button>
             </div>
 
-            <div
-                class="p-4 grid grid-cols-2 gap-3 overflow-y-auto custom-scrollbar"
-            >
-                {#each media.allMedia as mediaItem}
-                    <button
-                        class="relative aspect-video bg-zinc-900 rounded-lg group overflow-hidden border border-border hover:border-neon-cyan transition-colors"
-                        onclick={() => addMediaToShoot(mediaItem)}
-                    >
-                        {#if mediaItem.type === "video"}
-                            <!-- svelte-ignore a11y_media_has_caption -->
-                            <video
-                                use:lazyLoadMedia={`${mediaItem.asset_url}#t=0.1`}
-                                class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity"
-                                muted
-                                preload="none"
-                            ></video>
-                        {:else}
-                            <img
-                                use:lazyLoadMedia={mediaItem.asset_url}
-                                alt="Asset"
-                                class="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity"
-                            />
-                        {/if}
-                        <div
-                            class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+            <div class="p-4 pb-3 space-y-2 border-b border-border shrink-0">
+                <div class="relative">
+                    <Search
+                        class="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                        size={16}
+                    />
+                    <input
+                        type="text"
+                        placeholder="Search media..."
+                        aria-label="Search media"
+                        bind:value={poolSearch}
+                        class="w-full bg-zinc-900 border border-zinc-800 rounded-lg pl-9 pr-9 py-2 text-sm text-zinc-100 placeholder-zinc-600 focus:border-violet-600 focus:ring-1 focus:ring-violet-600 outline-none"
+                    />
+                    {#if poolSearch}
+                        <button
+                            onclick={() => (poolSearch = "")}
+                            class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200"
+                            aria-label="Clear search"
                         >
-                            <Plus size={24} class="text-white" />
-                        </div>
-                    </button>
-                {/each}
+                            <X size={14} />
+                        </button>
+                    {/if}
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <div
+                        class="flex bg-zinc-900 border border-zinc-800 rounded-lg p-0.5"
+                    >
+                        {#each [{ value: "all", label: "All" }, { value: "image", label: "Images" }, { value: "video", label: "Videos" }] as const as option (option.value)}
+                            <button
+                                onclick={() => (poolType = option.value)}
+                                aria-pressed={poolType === option.value}
+                                class="px-2.5 py-1 rounded-md text-xs font-medium transition-colors {poolType ===
+                                option.value
+                                    ? 'bg-zinc-700 text-zinc-100'
+                                    : 'text-zinc-400 hover:text-zinc-200'}"
+                            >
+                                {option.label}
+                            </button>
+                        {/each}
+                    </div>
+                    <select
+                        bind:value={poolCategory}
+                        aria-label="Filter by category"
+                        class="flex-1 min-w-28 bg-zinc-900 border border-zinc-800 rounded-lg px-2 py-1.5 text-xs text-zinc-300 focus:border-violet-600 outline-none"
+                    >
+                        <option value="All">All categories</option>
+                        {#each media.categories as category (category)}
+                            <option value={category}>{category}</option>
+                        {/each}
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4">
+                {#if filteredPool.length === 0}
+                    <div class="py-10 text-center text-sm text-muted-foreground">
+                        {#if media.allMedia.length === 0}
+                            No media imported yet.
+                        {:else}
+                            <p>No media matches your filters.</p>
+                            <button
+                                onclick={clearPoolFilters}
+                                class="mt-2 text-zinc-200 underline underline-offset-4 hover:text-white"
+                            >
+                                Clear filters
+                            </button>
+                        {/if}
+                    </div>
+                {:else}
+                    <div class="grid grid-cols-2 gap-3 auto-rows-max">
+                        {#each filteredPool as mediaItem (mediaItem.id)}
+                            <button
+                                class="group min-w-0 text-left"
+                                title={mediaItem.filename}
+                                aria-label={`Add ${mediaItem.filename} to shoot`}
+                                onclick={() => addMediaToShoot(mediaItem)}
+                            >
+                                <div
+                                    class="relative aspect-video bg-zinc-900 rounded-lg overflow-hidden border border-border group-hover:border-neon-cyan transition-colors"
+                                >
+                                    {#if mediaItem.type === "video" && !mediaItem.thumbnail_url}
+                                        <!-- svelte-ignore a11y_media_has_caption -->
+                                        <video
+                                            use:lazyLoadMedia={`${mediaItem.asset_url}#t=0.1`}
+                                            class="absolute inset-0 w-full h-full object-cover"
+                                            muted
+                                            playsinline
+                                            preload="metadata"
+                                        ></video>
+                                    {:else}
+                                        <img
+                                            use:lazyLoadMedia={mediaItem.type ===
+                                            "video"
+                                                ? mediaItem.thumbnail_url
+                                                : mediaItem.asset_url}
+                                            alt=""
+                                            class="absolute inset-0 w-full h-full object-cover"
+                                        />
+                                    {/if}
+
+                                    {#if mediaItem.type === "video"}
+                                        <span
+                                            class="absolute bottom-1 left-1 p-1 rounded bg-black/70 text-white"
+                                        >
+                                            <Video size={12} />
+                                        </span>
+                                    {/if}
+                                    {#if usageCounts[mediaItem.id]}
+                                        <span
+                                            class="absolute top-1 right-1 z-10 flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-neon-violet text-white text-[10px] font-bold"
+                                            title={`Used ${usageCounts[mediaItem.id]} time(s) in this shoot`}
+                                        >
+                                            <Check size={10} />
+                                            {usageCounts[mediaItem.id]}
+                                        </span>
+                                    {/if}
+                                    <div
+                                        class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
+                                    >
+                                        <Plus size={24} class="text-white" />
+                                    </div>
+                                </div>
+                                <p
+                                    class="mt-1 text-xs text-zinc-400 group-hover:text-zinc-100 truncate"
+                                >
+                                    {mediaItem.filename}
+                                </p>
+                            </button>
+                        {/each}
+                    </div>
+                {/if}
             </div>
         </div>
     {/if}
@@ -383,23 +521,24 @@
                         onfinalize={handleDndFinalize}
                     >
                         {#each shootSlides as slide (slide.id)}
+                            {@const preview = media.getPreview(slide)}
                             <!-- svelte-ignore a11y_no_static_element_interactions -->
                             <div
                                 class="relative aspect-video bg-black rounded-lg overflow-hidden border border-zinc-800 shadow-sm cursor-grab active:cursor-grabbing group flex items-center justify-center text-center"
                                 oncontextmenu={(e) => openContextMenu(e, slide)}
                             >
                                 <!-- Background Preview -->
-                                {#if slide.media_type === "video"}
+                                {#if preview?.type === "video"}
                                     <!-- svelte-ignore a11y_media_has_caption -->
                                     <video
-                                        use:lazyLoadMedia={`${slide.asset_url}#t=0.1`}
+                                        use:lazyLoadMedia={preview.url}
                                         class="absolute inset-0 w-full h-full object-cover opacity-50"
                                         muted
-                                        preload="none"
+                                        preload="metadata"
                                     ></video>
-                                {:else if slide.asset_url}
+                                {:else if preview}
                                     <img
-                                        use:lazyLoadMedia={slide.asset_url}
+                                        use:lazyLoadMedia={preview.url}
                                         alt="slide"
                                         class="absolute inset-0 w-full h-full object-cover opacity-50"
                                     />

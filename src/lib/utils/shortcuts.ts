@@ -54,7 +54,7 @@ export const SHORTCUTS = {
   QUICK_FINDER: { key: "k", ctrl: true, description: "Quick Finder" },
 };
 
-const isMac =
+export const isMac =
   typeof window !== "undefined"
     ? navigator.userAgent.toUpperCase().indexOf("MAC") >= 0
     : false;
@@ -79,6 +79,48 @@ export function checkShortcut(
     !!shortcut.ctrl === isModifierPressed &&
     !!shortcut.shift === e.shiftKey
   );
+}
+
+export function getShortcutBadgeKeys(
+  shortcut: ShortcutDef,
+  isMacOverride?: boolean,
+): string[] {
+  const mac = isMacOverride !== undefined ? isMacOverride : isMac;
+  const parts: string[] = [];
+
+  if (mac) {
+    if (shortcut.ctrl) parts.push("⌘");
+    if (shortcut.alt) parts.push("⌥");
+    if (shortcut.shift) parts.push("⇧");
+
+    let keyName = shortcut.key;
+    if (keyName === " ") keyName = "Space";
+    else if (keyName === "ArrowRight") keyName = "→";
+    else if (keyName === "ArrowLeft") keyName = "←";
+    else if (keyName === "ArrowUp") keyName = "↑";
+    else if (keyName === "ArrowDown") keyName = "↓";
+    else if (keyName === "Escape") keyName = "Esc";
+    else keyName = keyName.toUpperCase();
+
+    parts.push(keyName);
+  } else {
+    if (shortcut.ctrl) parts.push("Ctrl");
+    if (shortcut.alt) parts.push("Alt");
+    if (shortcut.shift) parts.push("Shift");
+
+    let keyName = shortcut.key;
+    if (keyName === " ") keyName = "Space";
+    else if (keyName === "ArrowRight") keyName = "Right";
+    else if (keyName === "ArrowLeft") keyName = "Left";
+    else if (keyName === "ArrowUp") keyName = "Up";
+    else if (keyName === "ArrowDown") keyName = "Down";
+    else if (keyName === "Escape") keyName = "Esc";
+    else keyName = keyName.toUpperCase();
+
+    parts.push(keyName);
+  }
+
+  return parts;
 }
 
 export function formatShortcut(shortcut: ShortcutDef): string {

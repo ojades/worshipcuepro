@@ -4,7 +4,8 @@
     import type { PresentationPayload } from "$lib/types/models";
     import { onMount } from "svelte";
     import { listen } from "@tauri-apps/api/event";
-    import { fade, fly } from "svelte/transition";
+    import { fade, fly, scale } from "svelte/transition";
+    import { backOut } from "svelte/easing";
 
     export interface ExtendedPayload extends PresentationPayload {
         liveReference?: string | null;
@@ -14,6 +15,7 @@
 
         localServiceTargetTimestamp?: number | null;
         showServiceTimerOnProjector?: boolean;
+        serviceTimerProjectorPosition?: "center" | "upper-third";
 
         localSpeakerTargetTimestamp?: number | null;
         speakerPausedRemainingMs?: number | null;
@@ -89,6 +91,10 @@
     });
 
     let serviceTimerText = $state("");
+    // Final 60 seconds: big single number (60…1); null otherwise
+    let serviceFinalSeconds = $state<number | null>(null);
+    // Reached zero locally: hide immediately (operator then stops the timer + fires the queued shoot)
+    let isServiceExpired = $state(false);
     let speakerTimerText = $state("");
     let isSpeakerOverrun = $state(false);
     let timerInterval: ReturnType<typeof setInterval>;
@@ -96,7 +102,13 @@
 
     let isServiceTimerVisible = $derived(
         display.showServiceTimerOnProjector &&
-            !!display.localServiceTargetTimestamp,
+            !!display.localServiceTargetTimestamp &&
+            !isServiceExpired,
+    );
+
+    // Upper third: keeps the countdown above singers standing in front of the LED wall
+    let isTimerUpperThird = $derived(
+        display.serviceTimerProjectorPosition === "upper-third",
     );
 
     let isSpeakerTimerVisible = $derived(
@@ -152,7 +164,13 @@
 
             if (display.localServiceTargetTimestamp) {
                 const diff = display.localServiceTargetTimestamp - now;
+                isServiceExpired = diff <= 0;
+                serviceFinalSeconds =
+                    diff > 0 && diff <= 60_000 ? Math.ceil(diff / 1000) : null;
                 serviceTimerText = diff <= 0 ? "00:00" : formatTime(diff);
+            } else {
+                isServiceExpired = false;
+                serviceFinalSeconds = null;
             }
             if (
                 display.localSpeakerTargetTimestamp !== null &&
@@ -170,7 +188,7 @@
             } else {
                 speakerTimerText = "";
             }
-        }, 200);
+        }, 100);
 
         const unlistenSeek = listen("media-seek", (e) => {
             if (bgVideoNode) bgVideoNode.currentTime = e.payload as number;
@@ -275,7 +293,9 @@
     {#if (isServiceTimerVisible || isSpeakerTimerVisible) && !display.liveText}
         <div
             transition:fade={{ duration: 400 }}
-            class="absolute inset-0 z-40 flex flex-col gap-[4cqh] items-center justify-center bg-black/60 backdrop-blur-xs"
+            class="absolute inset-0 z-40 flex flex-col gap-[4cqh] items-center {isTimerUpperThird
+                ? 'justify-start cq-pt timer-upper-third'
+                : 'justify-center bg-black/60 backdrop-blur-xs'}"
         >
             {#if isServiceTimerVisible}
                 <div
@@ -283,11 +303,36 @@
                     out:fade={{ duration: 200 }}
                     class="text-center drop-shadow-2xl"
                 >
-                    <div
-                        class="text-[20cqw] font-black tabular-nums text-white leading-none tracking-tighter"
-                    >
-                        {serviceTimerText}
-                    </div>
+                    {#if serviceFinalSeconds !== null}
+                        <!-- Final 60s: one big number per second, zooming in; old number zooms past and fades -->
+                        <div class="grid place-items-center">
+                            {#key serviceFinalSeconds}
+                                <div
+                                    in:scale={{
+                                        start: 0.4,
+                                        duration: 450,
+                                        easing: backOut,
+                                    }}
+                                    out:scale={{ start: 1.6, duration: 350 }}
+                                    class="col-start-1 row-start-1 font-black tabular-nums text-white leading-none tracking-tighter"
+                                    style="font-size: {isTimerUpperThird
+                                        ? 'min(30cqw, 28cqh)'
+                                        : 'min(40cqw, 60cqh)'}; will-change: transform, opacity;"
+                                >
+                                    {serviceFinalSeconds}
+                                </div>
+                            {/key}
+                        </div>
+                    {:else}
+                        <div
+                            class="font-black tabular-nums text-white leading-none tracking-tighter"
+                            style="font-size: {isTimerUpperThird
+                                ? 'min(20cqw, 24cqh)'
+                                : '20cqw'};"
+                        >
+                            {serviceTimerText}
+                        </div>
+                    {/if}
                 </div>
             {/if}
 
@@ -347,6 +392,15 @@
     }
     .cq-pt {
         padding-top: var(--v-gap, 5cqh);
+    }
+    .timer-upper-third {
+        /* Soft shade on the top band only, so the lower wall behind singers stays untouched */
+        background: linear-gradient(
+            to bottom,
+            rgba(0, 0, 0, 0.55) 0%,
+            rgba(0, 0, 0, 0.35) 25cqh,
+            transparent 40cqh
+        );
     }
     .cq-pb {
         padding-bottom: var(--v-gap, 5cqh);

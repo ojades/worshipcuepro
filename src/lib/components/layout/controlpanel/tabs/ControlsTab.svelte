@@ -1,6 +1,7 @@
 <!-- src/lib/components/layout/controlpanel/tabs/ControlsTab.svelte -->
 <script lang="ts">
     import { controlsState } from "$lib/state/controls.svelte";
+    import { shootState } from "$lib/state/shoot.svelte";
     import {
         Play,
         Pause,
@@ -304,6 +305,24 @@
             {/if}
         </div>
 
+        <!-- Shoot auto-fired when the countdown hits zero (timer then disappears) -->
+        <label class="flex items-center gap-2 text-[10px] font-bold uppercase text-muted-foreground">
+            <span class="shrink-0">At zero, show</span>
+            <select
+                value={controlsState.serviceZeroShootId ?? ""}
+                onchange={(e) =>
+                    controlsState.setServiceZeroShoot(
+                        e.currentTarget.value || null,
+                    )}
+                class="flex-1 min-w-0 bg-zinc-900 border border-border rounded-md px-2 py-1 text-xs normal-case font-semibold text-foreground outline-none focus:border-neon-violet"
+            >
+                <option value="">Nothing (just clear timer)</option>
+                {#each shootState.allShoots as shoot (shoot.id)}
+                    <option value={shoot.id}>{shoot.title}</option>
+                {/each}
+            </select>
+        </label>
+
         {#if controlsState.isServiceTimerActive}
             <div class="flex items-center gap-2 mt-1">
                 <button
@@ -323,6 +342,36 @@
                     <Projector size={12} /> Projector
                 </button>
             </div>
+
+            {#if controlsState.showServiceTimerOnProjector}
+                <div
+                    class="flex items-center gap-1 p-0.5 bg-zinc-900/50 border border-zinc-800 rounded-md"
+                    title="Service timer position on the projector"
+                >
+                    <button
+                        onclick={() =>
+                            controlsState.setServiceTimerPosition("center")}
+                        class="flex-1 py-1 rounded-sm text-[10px] font-bold uppercase transition-colors {controlsState.serviceTimerProjectorPosition ===
+                        'center'
+                            ? 'bg-neon-violet/15 text-neon-violet'
+                            : 'text-muted-foreground hover:text-foreground'}"
+                    >
+                        Centre
+                    </button>
+                    <button
+                        onclick={() =>
+                            controlsState.setServiceTimerPosition(
+                                "upper-third",
+                            )}
+                        class="flex-1 py-1 rounded-sm text-[10px] font-bold uppercase transition-colors {controlsState.serviceTimerProjectorPosition ===
+                        'upper-third'
+                            ? 'bg-neon-violet/15 text-neon-violet'
+                            : 'text-muted-foreground hover:text-foreground'}"
+                    >
+                        Upper ⅓
+                    </button>
+                </div>
+            {/if}
         {/if}
     </div>
 </div>

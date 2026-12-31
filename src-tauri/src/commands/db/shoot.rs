@@ -12,7 +12,10 @@ pub struct ShootMeta {
     pub title: String,
     #[serde(rename = "slideCount")]
     pub slide_count: i32,
-    pub thumbnail_path: Option<String>,
+    // First slide media in the shoot, used by the frontend to build a preview
+    pub media_id: Option<String>,
+    pub media_type: Option<String>,
+    pub filepath: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -43,7 +46,7 @@ pub async fn fetch_all_shoots(
 ) -> Result<Vec<ShootMeta>, String> {
     let db_lock = state.lock().await;
 
-    // Use a subquery to grab the filepath of the first associated media item
+    // Use a subquery to grab the first associated media item
     let mut rows = db_lock
         .conn
         .query(
@@ -51,13 +54,17 @@ pub async fn fetch_all_shoots(
                 s.id,
                 s.title,
                 (SELECT COUNT(*) FROM shoot_slides WHERE shoot_id = s.id) as slide_count,
-                (SELECT m.filepath
-                 FROM shoot_slides ss
-                 JOIN media m ON ss.media_id = m.id
-                 WHERE ss.shoot_id = s.id AND m.filepath IS NOT NULL
-                 ORDER BY ss.sort_order ASC
-                 LIMIT 1) as thumbnail_path
+                m.id as media_id,
+                m.type as media_type,
+                m.filepath
              FROM shoots s
+             LEFT JOIN media m ON m.id = (
+                 SELECT ss.media_id
+                 FROM shoot_slides ss
+                 JOIN media sm ON ss.media_id = sm.id
+                 WHERE ss.shoot_id = s.id
+                 ORDER BY ss.sort_order ASC
+                 LIMIT 1)
              ORDER BY s.created_at DESC",
             (),
         )
@@ -70,7 +77,9 @@ pub async fn fetch_all_shoots(
             id: row.get(0).unwrap_or_default(),
             title: row.get(1).unwrap_or_default(),
             slide_count: row.get(2).unwrap_or(0),
-            thumbnail_path: row.get(3).unwrap_or(None),
+            media_id: row.get(3).unwrap_or(None),
+            media_type: row.get(4).unwrap_or(None),
+            filepath: row.get(5).unwrap_or(None),
         });
     }
 

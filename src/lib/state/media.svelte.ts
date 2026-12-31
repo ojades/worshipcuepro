@@ -547,6 +547,32 @@ class MediaState {
     await this.bulkDelete([id]);
   }
 
+  // Resolve what to show as a still preview for a media item. Videos use their
+  // saved thumbnail, and only fall back to the video file if there isn't one.
+  getPreview(ref: {
+    media_id?: string | null;
+    media_type?: string | null;
+    filepath?: string | null;
+  }): { type: "image" | "video"; url: string } | null {
+    const item = ref.media_id
+      ? this.allMedia.find((m) => m.id === ref.media_id)
+      : undefined;
+
+    if (item?.type === "video" && item.thumbnail_url) {
+      return { type: "image", url: item.thumbnail_url };
+    }
+
+    // Imported presentation slides aren't in allMedia, but have absolute paths
+    const isAbsolute = !!ref.filepath && /[/\\]/.test(ref.filepath);
+    const url =
+      item?.asset_url || (isAbsolute ? convertFileSrc(ref.filepath!) : null);
+    if (!url) return null;
+
+    return (item?.type ?? ref.media_type) === "video"
+      ? { type: "video", url: `${url}#t=0.1` }
+      : { type: "image", url };
+  }
+
   setActive(media: Media | null) {
     this.activeMedia = media;
   }
