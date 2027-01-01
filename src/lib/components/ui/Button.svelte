@@ -1,7 +1,8 @@
 <!-- src/lib/components/ui/Button.svelte -->
 <script lang="ts">
     import type { Snippet } from "svelte";
-    // Assuming your variants object is defined here...
+    import { LoaderCircle } from "@lucide/svelte";
+
     const variants = {
         primary:
             "bg-neon-violet hover:bg-neon-violet-dark text-white border-transparent shadow-md shadow-neon-violet/20",
@@ -17,14 +18,19 @@
         variant = "primary",
         class: className = "",
         Icon,
+        loading = false,
+        disabled = false,
         children,
-        ...rest // 1. Capture all remaining props
+        ...rest // Capture all remaining props
     } = $props<{
         type?: "button" | "submit" | "reset";
         onclick?: (event: MouseEvent) => void;
         variant?: keyof typeof variants;
         class?: string;
         Icon?: any;
+        /** Shows a spinner and blocks clicks while an async action is running */
+        loading?: boolean;
+        disabled?: boolean;
         children: Snippet;
         [key: string]: any; // Allow arbitrary standard HTML attributes
     }>();
@@ -33,12 +39,16 @@
 <button
     {type}
     {onclick}
-    class="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-full border transition-all active:scale-95 {variants[
+    disabled={disabled || loading}
+    aria-busy={loading}
+    class="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium rounded-full border transition-all active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 {variants[
         variant
     ]} {className}"
     {...rest}
 >
-    {#if Icon}
+    {#if loading}
+        <LoaderCircle size={16} class="animate-spin" />
+    {:else if Icon}
         <Icon size={16} />
     {/if}
     {@render children()}

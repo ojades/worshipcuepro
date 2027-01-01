@@ -115,14 +115,14 @@ class SongsState {
     }
   }
 
-  async update(id: string, data: any) {
+  async update(id: string, data: any): Promise<boolean> {
     // HARD GUARD: Prevent DB mutation if locked
     if (settingsState.isReadOnly) {
       systemState.addAlert({
         message: "Cannot save: Database is in Read-Only mode.",
         type: "warning",
       });
-      return;
+      return false;
     }
 
     try {
@@ -139,8 +139,11 @@ class SongsState {
         message: "Song saved successfully.",
         type: "success",
       });
+      return true;
     } catch (e) {
+      console.error("Failed to save song:", e);
       systemState.addAlert({ message: "Failed to save song.", type: "error" });
+      return false;
     }
   }
 

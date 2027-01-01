@@ -1,6 +1,7 @@
 <!-- src/lib/components/lyrics/LyricsView.svelte -->
 <script lang="ts">
     import { goto } from "$app/navigation";
+    import { untrack } from "svelte";
     import {
         Play,
         Edit2,
@@ -40,15 +41,30 @@
     let linesPerSlide = $state<number>(0);
     let defaultLinesPerSlide = $derived(settingsState.config.linesPerSlide);
 
-    // Listen for new song selection or forced edit
+    let isSaving = $state(false);
+    let isDeleting = $state(false);
+
+    // Only reset the form when a *different* song is selected (or edit is forced).
+    // `song` is re-derived every time the song list reloads (after any save/create/
+    // delete, which is slow on Turso), so tracking the object itself would wipe the
+    // form and re-render the inputs mid-typing, stealing focus.
+    let songId = $derived(song?.id ?? null);
+
     $effect(() => {
-        if (song) {
-            isEditMode = forceEditMode;
+        const id = songId;
+        const force = forceEditMode;
+        untrack(() => {
+            if (!id) return;
+            isEditMode = force;
             showDeleteConfirm = false; // Reset delete confirmation on song change
-            if (forceEditMode) initEditForm();
-            else {
-                linesPerSlide = song.lines_per_slide || defaultLinesPerSlide;
-            }
+            if (force) initEditForm();
+        });
+    });
+
+    // In viewer mode, keep the slide split in sync with the stored song/default setting
+    $effect(() => {
+        if (song && !isEditMode) {
+            linesPerSlide = song.lines_per_slide || defaultLinesPerSlide;
         }
     });
 
@@ -73,23 +89,34 @@
     }
 
     async function handleSave() {
-        if (!song) return;
-        await songsState.update(song.id, {
-            title: editTitle,
-            artist: editArtist,
-            lines_per_slide: linesPerSlide,
-            raw_lyrics: editLyrics,
-        });
-        isEditMode = false;
+        if (!song || isSaving) return;
+        isSaving = true;
+        try {
+            const success = await songsState.update(song.id, {
+                title: editTitle,
+                artist: editArtist,
+                lines_per_slide: linesPerSlide,
+                raw_lyrics: editLyrics,
+            });
+            // Stay in edit mode on failure so unsaved changes aren't lost
+            if (success) isEditMode = false;
+        } finally {
+            isSaving = false;
+        }
     }
 
     async function confirmDelete() {
-        if (!song) return;
-        const success = await songsState.delete(song.id);
-        if (success) {
-            isEditMode = false;
-            showDeleteConfirm = false;
-            onDelete();
+        if (!song || isDeleting) return;
+        isDeleting = true;
+        try {
+            const success = await songsState.delete(song.id);
+            if (success) {
+                isEditMode = false;
+                showDeleteConfirm = false;
+                onDelete();
+            }
+        } finally {
+            isDeleting = false;
         }
     }
 
@@ -156,7 +183,8 @@
                     {#if isEditMode}
                         <Button
                             variant="ghost"
-                            icon={X}
+                            Icon={X}
+                            disabled={isSaving || isDeleting}
                             onclick={() => (isEditMode = false)}
                         >
                             Cancel
@@ -250,21 +278,24 @@
                             >
                                 <Button
                                     variant="ghost"
+                                    disabled={isDeleting}
                                     onclick={() => (showDeleteConfirm = false)}
                                 >
                                     Cancel
                                 </Button>
                                 <Button
                                     variant="danger"
+                                    loading={isDeleting}
                                     onclick={confirmDelete}
                                 >
-                                    Confirm
+                                    {isDeleting ? "Deleting..." : "Confirm"}
                                 </Button>
                             </div>
                         {:else}
                             <Button
                                 variant="danger"
-                                icon={Trash2}
+                                Icon={Trash2}
+                                disabled={isSaving}
                                 onclick={() => (showDeleteConfirm = true)}
                             >
                                 Delete
@@ -273,8 +304,11 @@
 
                         <Button
                             variant="primary"
-                            icon={Save}
-                            onclick={handleSave}>Save</Button
+                            Icon={Save}
+                            loading={isSaving}
+                            disabled={isDeleting}
+                            onclick={handleSave}
+                            >{isSaving ? "Saving..." : "Save"}</Button
                         >
                     </div>
                 </div>

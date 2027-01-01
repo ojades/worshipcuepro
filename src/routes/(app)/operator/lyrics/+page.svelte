@@ -46,11 +46,19 @@
         presentation.fire(cue, sectionId, slideId);
     }
 
+    let isAddingSong = $state(false);
+
     async function handleAddSong() {
-        const newId = await songsState.create();
-        if (newId) {
-            selectedSongId = newId;
-            forceEditMode = true;
+        if (isAddingSong) return; // Block double-clicks while Turso round-trips
+        isAddingSong = true;
+        try {
+            const newId = await songsState.create();
+            if (newId) {
+                selectedSongId = newId;
+                forceEditMode = true;
+            }
+        } finally {
+            isAddingSong = false;
         }
     }
 
@@ -81,6 +89,7 @@
                 forceEditMode = false;
             }}
             onAddSong={handleAddSong}
+            {isAddingSong}
             onOpenImport={() => (showImportModal = true)}
             onDeleteSong={handleDeleteSong}
         />

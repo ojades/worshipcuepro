@@ -26,6 +26,7 @@
         onAddSong,
         onOpenImport,
         onDeleteSong, // NEW PROP
+        isAddingSong = false,
     } = $props<{
         songs: Song[];
         selectedSongId: string | null;
@@ -33,6 +34,7 @@
         onAddSong: () => void;
         onOpenImport: () => void;
         onDeleteSong: (id: string) => void;
+        isAddingSong?: boolean;
     }>();
 
     let searchQuery = $state("");
@@ -57,7 +59,7 @@
     <div class="flex-shrink-0 border-b border-border p-4 space-y-3">
         <div class="flex items-center justify-between">
             <h2
-                class="text-sm font-semibold tracking-wider text-muted-foreground uppercase"
+                class="text-sm font-semibold tracking-wider text-muted-foreground uppercase whitespace-nowrap"
             >
                 Song Library
             </h2>
@@ -75,9 +77,11 @@
                 <Button
                     variant="primary"
                     onclick={onAddSong}
+                    loading={isAddingSong}
                     class="py-1.5 px-3 text-xs"
                 >
-                    <Plus size={14} class="mr-1" />
+                    <!-- Spinner replaces the icon; label stays fixed so the header doesn't reflow -->
+                    {#if !isAddingSong}<Plus size={14} class="mr-1" />{/if}
                     Add
                 </Button>
             </div>

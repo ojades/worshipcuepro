@@ -103,14 +103,21 @@
         }
     }
 
+    let isImporting = $state(false);
+
     async function handleGeniusImport() {
-        if (!selectedSong || !previewLyrics) return;
-        const success = await songsState.importSong({
-            title: selectedSong.title,
-            artist: selectedSong.artist,
-            raw_lyrics: previewLyrics,
-        });
-        if (success) onClose(success);
+        if (!selectedSong || !previewLyrics || isImporting) return;
+        isImporting = true;
+        try {
+            const success = await songsState.importSong({
+                title: selectedSong.title,
+                artist: selectedSong.artist,
+                raw_lyrics: previewLyrics,
+            });
+            if (success) onClose(success);
+        } finally {
+            isImporting = false;
+        }
     }
 
     // --- FILE IMPORT LOGIC (ProPresenter & TXT) ---
@@ -296,6 +303,7 @@
     }
 
     async function handleBulkImport() {
+        if (isBulkImporting) return;
         isBulkImporting = true;
         let importedCount = 0;
 
@@ -449,9 +457,11 @@
                         <div class="border-t border-zinc-800 bg-zinc-950 p-4">
                             <button
                                 onclick={handleGeniusImport}
-                                disabled={!previewLyrics}
-                                class="w-full rounded-lg bg-green-600 py-2.5 font-bold text-white hover:bg-green-700 disabled:opacity-50"
-                                >Save to Library</button
+                                disabled={!previewLyrics || isImporting}
+                                class="w-full rounded-lg bg-green-600 py-2.5 font-bold text-white hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >{isImporting
+                                    ? "Saving..."
+                                    : "Save to Library"}</button
                             >
                         </div>
                     {/if}
